@@ -311,10 +311,24 @@
         });
     }
 
+    // Verificação de Chave API antes de consumir cota
+    function ensureApiKeyAvailable() {
+        const localKey = (localStorage.getItem(KEYS.API_KEY) || "").trim();
+        if (!localKey && !serverKeyConfigured) {
+            showToast("Configure sua própria YouTube Data API v3 Key para continuar.");
+            switchTab("history");
+            const input = document.getElementById("api-key-input");
+            if (input) input.focus();
+            return false;
+        }
+        return true;
+    }
+
     // Busca Principal
     async function runSearch(query) {
         const cleanQuery = (query || "").trim();
         if (!cleanQuery) return;
+        if (!ensureApiKeyAvailable()) return;
 
         const days = document.getElementById("filter-days").value;
         const regionLang = document.getElementById("filter-region-lang").value.split("|");
@@ -452,6 +466,7 @@
 
     // Radar de Concorrentes
     async function analyzeChannel(query, days) {
+        if (!ensureApiKeyAvailable()) return;
         const skeleton = document.getElementById("radar-skeleton");
         const grid = document.getElementById("radar-videos-grid");
         grid.innerHTML = "";
