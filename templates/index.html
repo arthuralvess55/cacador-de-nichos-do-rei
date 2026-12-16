@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caçador de Nichos do Rei — Engenharia Reversa no YouTube</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-shell">
+        <!-- Cabeçalho Superior -->
+        <header class="topbar">
+            <div class="topbar-brand">
+                <span class="brand-crown" aria-hidden="true">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#E50914" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 18h20l-2-11-5 4-3-6-3 6-5-4-2 11z"/>
+                        <path d="M2 21h20"/>
+                    </svg>
+                </span>
+                <div>
+                    <h1 class="brand-title">Caçador de Nichos do Rei</h1>
+                    <p class="brand-subtitle">Descoberta Viral &amp; Engenharia Reversa de Vídeos Longos</p>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <div id="api-status-badge" class="status-badge status-warning" title="Status da YouTube Data API v3">
+                    <span class="status-dot"></span>
+                    <span id="api-status-text">Verificando API...</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navegação Principal (SPA) -->
+        <nav class="nav-tabs" aria-label="Navegação principal">
+            <button class="nav-tab active" data-tab="explorer" type="button">
+                <i data-lucide="compass"></i>
+                <span>Explorador de Nichos</span>
+            </button>
+            <button class="nav-tab" data-tab="radar" type="button">
+                <i data-lucide="radar"></i>
+                <span>Radar de Concorrentes</span>
+            </button>
+            <button class="nav-tab" data-tab="saved" type="button">
+                <i data-lucide="bookmark"></i>
+                <span>Oportunidades Salvas</span>
+                <span id="saved-count-badge" class="tab-counter">0</span>
+            </button>
+            <button class="nav-tab" data-tab="history" type="button">
+                <i data-lucide="history"></i>
+                <span>Histórico &amp; API</span>
+            </button>
+        </nav>
+
+        <!-- Conteúdo Principal -->
+        <main class="main-content">
+            <!-- VISÃO 1: EXPLORADOR DE NICHOS -->
+            <section id="view-explorer" class="view-section active">
+                <div class="search-hero card">
+                    <form id="search-form" class="search-bar-wrapper">
+                        <div class="search-input-group">
+                            <i data-lucide="search" class="search-icon"></i>
+                            <input
+                                type="text"
+                                id="search-input"
+                                class="search-input"
+                                placeholder="Digite um nicho, tema ou palavra-chave..."
+                                autocomplete="off"
+                                required
+                            >
+                        </div>
+                        <button type="submit" id="search-btn" class="btn btn-primary">
+                            <i data-lucide="flame"></i>
+                            <span>Caçar Virais</span>
+                        </button>
+                    </form>
+
+                    <!-- Atalhos Rápidos (Chips) -->
+                    <div class="chips-bar">
+                        <span class="chips-label">Atalhos:</span>
+                        <div id="favorite-chips-list" class="chips-list"></div>
+                        <button type="button" id="add-chip-btn" class="chip-add-btn" title="Adicionar nicho favorito">
+                            <i data-lucide="plus"></i>
+                            <span>Adicionar</span>
+                        </button>
+                    </div>
+
+                    <!-- Barra de Filtros -->
+                    <div class="filters-bar">
+                        <div class="filter-item">
+                            <label for="filter-days">Período</label>
+                            <select id="filter-days" class="select-input">
+                                <option value="1">Últimas 24h</option>
+                                <option value="3">Últimos 3 dias</option>
+                                <option value="7" selected>Últimos 7 dias</option>
+                                <option value="14">Últimos 14 dias</option>
+                                <option value="30">Últimos 30 dias</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-item">
+                            <label for="filter-region-lang">País / Idioma</label>
+                            <select id="filter-region-lang" class="select-input">
+                                <option value="|">Global (Mundo Todo)</option>
+                                <option value="BR|pt" selected>Brasil (PT-BR)</option>
+                                <option value="US|en">Estados Unidos (EN-US)</option>
+                                <option value="GB|en">Reino Unido (EN-GB)</option>
+                                <option value="ES|es">Espanha / América Latina (ES)</option>
+                                <option value="FR|fr">França (FR)</option>
+                                <option value="DE|de">Alemanha (DE)</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-item">
+                            <label for="filter-sort">Ordenar por</label>
+                            <select id="filter-sort" class="select-input">
+                                <option value="score" selected>Maior Viral Score</option>
+                                <option value="views">Mais Visualizações</option>
+                                <option value="recent">Mais Recentes</option>
+                                <option value="ratio">Maior Multiplicador (Views/Inscritos)</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-badge-fixed">
+                            <i data-lucide="shield-check"></i>
+                            <span>Apenas Vídeos Longos (Shorts Bloqueados)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Painel de Padrões Vencedores (Analytics) -->
+                <div id="analytics-panel" class="analytics-panel hidden">
+                    <div class="kpi-grid">
+                        <div class="kpi-card card">
+                            <span class="kpi-label">Vídeos Longos Analisados</span>
+                            <strong id="kpi-total-videos" class="kpi-value">0</strong>
+                        </div>
+                        <div class="kpi-card card">
+                            <span class="kpi-label">Maior Viral Score</span>
+                            <strong id="kpi-max-score" class="kpi-value text-gold">0</strong>
+                        </div>
+                        <div class="kpi-card card">
+                            <span class="kpi-label">Canais Pequenos Outliers</span>
+                            <strong id="kpi-outliers" class="kpi-value text-red">0</strong>
+                        </div>
+                        <div class="kpi-card card">
+                            <span class="kpi-label">Média de Visualizações</span>
+                            <strong id="kpi-avg-views" class="kpi-value">0</strong>
+                        </div>
+                    </div>
+
+                    <div class="patterns-grid">
+                        <div class="card pattern-box">
+                            <h3><i data-lucide="sparkles"></i> Estruturas de Título Dominantes</h3>
+                            <div class="pattern-stats">
+                                <div class="pattern-stat">
+                                    <span>Com Números/Listas</span>
+                                    <strong id="pat-numbers">0%</strong>
+                                </div>
+                                <div class="pattern-stat">
+                                    <span>Com Perguntas (?)</span>
+                                    <strong id="pat-questions">0%</strong>
+                                </div>
+                                <div class="pattern-stat">
+                                    <span>Comparações (vs/contra)</span>
+                                    <strong id="pat-comparisons">0%</strong>
+                                </div>
+                                <div class="pattern-stat">
+                                    <span>Tamanho Médio</span>
+                                    <strong id="pat-length">0 chars</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card pattern-box">
+                            <h3><i data-lucide="trending-up"></i> Palavras-Chave &amp; Bigramas em Alta</h3>
+                            <div id="pat-tags" class="tags-cloud"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Skeleton Loader -->
+                <div id="explorer-skeleton" class="videos-grid hidden">
+                    <div class="skeleton-card card"></div>
+                    <div class="skeleton-card card"></div>
+                    <div class="skeleton-card card"></div>
+                    <div class="skeleton-card card"></div>
+                    <div class="skeleton-card card"></div>
+                    <div class="skeleton-card card"></div>
+                </div>
+
+                <!-- Grid de Resultados -->
+                <div id="explorer-empty" class="empty-state card">
+                    <i data-lucide="telescope"></i>
+                    <h3>Pronto para caçar seu próximo vídeo viral?</h3>
+                    <p>Digite um nicho acima ou clique em um atalho rápido para descobrir vídeos longos com alto potencial.</p>
+                </div>
+                <div id="videos-grid" class="videos-grid"></div>
+            </section>
+
+            <!-- VISÃO 2: RADAR DE CONCORRENTES -->
+            <section id="view-radar" class="view-section">
+                <div class="card radar-header-card">
+                    <h2><i data-lucide="radar"></i> Radar de Concorrentes Sob Demanda</h2>
+                    <p class="section-desc">Monitore canais concorrentes por URL, @handle ou ID (UC...) e descubra quais vídeos longos estão performando acima da média.</p>
+                    <form id="radar-form" class="radar-form">
+                        <input
+                            type="text"
+                            id="radar-input"
+                            class="text-input"
+                            placeholder="Ex: @canal, https://youtube.com/@canal ou UC..."
+                            required
+                        >
+                        <select id="radar-days" class="select-input">
+                            <option value="7">Últimos 7 dias</option>
+                            <option value="30" selected>Últimos 30 dias</option>
+                            <option value="90">Últimos 90 dias</option>
+                        </select>
+                        <button type="submit" class="btn btn-primary">
+                            <i data-lucide="search"></i>
+                            <span>Analisar Canal</span>
+                        </button>
+                    </form>
+                </div>
+
+                <div id="saved-channels-wrapper" class="saved-channels-section">
+                    <h3 class="subsection-title">Canais Seguidos</h3>
+                    <div id="saved-channels-list" class="channels-grid"></div>
+                </div>
+
+                <div id="radar-skeleton" class="videos-grid hidden">
+                    <div class="skeleton-card card"></div>
+                    <div class="skeleton-card card"></div>
+                    <div class="skeleton-card card"></div>
+                </div>
+
+                <div id="radar-videos-grid" class="videos-grid"></div>
+            </section>
+
+            <!-- VISÃO 3: OPORTUNIDADES SALVAS -->
+            <section id="view-saved" class="view-section">
+                <div class="card section-header-card">
+                    <h2><i data-lucide="bookmark"></i> Oportunidades Salvas</h2>
+                    <p class="section-desc">Organize suas melhores descobertas e anote ideias de roteiro, ângulos e títulos para seus próximos vídeos.</p>
+                </div>
+                <div id="saved-empty" class="empty-state card hidden">
+                    <i data-lucide="bookmark-plus"></i>
+                    <h3>Nenhuma oportunidade salva ainda</h3>
+                    <p>Clique em "Salvar Oportunidade" em qualquer card de vídeo para montar seu banco de ideias.</p>
+                </div>
+                <div id="saved-opportunities-grid" class="saved-grid"></div>
+            </section>
+
+            <!-- VISÃO 4: HISTÓRICO & CONFIGURAÇÕES DA API -->
+            <section id="view-history" class="view-section">
+                <div class="history-layout">
+                    <div class="card config-card">
+                        <h2><i data-lucide="key-round"></i> Configuração da YouTube Data API v3</h2>
+                        <p class="section-desc">Sua chave é armazenada localmente no seu navegador e enviada apenas nas requisições para a YouTube Data API v3.</p>
+
+                        <form id="api-key-form" class="api-key-form">
+                            <label for="api-key-input">Chave da API (AIza...)</label>
+                            <input
+                                type="password"
+                                id="api-key-input"
+                                class="text-input"
+                                placeholder="Cole sua YouTube Data API v3 Key aqui..."
+                            >
+                            <div class="api-key-actions">
+                                <button type="button" id="save-api-btn" class="btn btn-primary">
+                                    <i data-lucide="save"></i>
+                                    <span>Salvar Chave</span>
+                                </button>
+                                <button type="button" id="test-api-btn" class="btn btn-secondary">
+                                    <i data-lucide="check-circle"></i>
+                                    <span>Testar Conexão</span>
+                                </button>
+                                <button type="button" id="clear-api-btn" class="btn btn-ghost">
+                                    <i data-lucide="trash-2"></i>
+                                    <span>Limpar</span>
+                                </button>
+                            </div>
+                        </form>
+
+                        <div class="api-guide">
+                            <h4>Como gerar sua chave gratuitamente (Google Cloud Console):</h4>
+                            <ol>
+                                <li>Acesse o <strong>Google Cloud Console</strong> e crie um novo projeto.</li>
+                                <li>No menu lateral, vá em <strong>APIs e Serviços &gt; Biblioteca</strong>.</li>
+                                <li>Busque por <strong>YouTube Data API v3</strong> e clique em <strong>Ativar</strong>.</li>
+                                <li>Vá em <strong>Credenciais &gt; Criar Credenciais &gt; Chave de API</strong>.</li>
+                                <li>Copie a chave gerada e cole no campo acima.</li>
+                            </ol>
+                        </div>
+                    </div>
+
+                    <div class="card history-card">
+                        <div class="history-header">
+                            <h2><i data-lucide="clock"></i> Histórico de Pesquisas (Últimas 15)</h2>
+                            <button type="button" id="clear-history-btn" class="btn btn-ghost btn-sm">Limpar Histórico</button>
+                        </div>
+                        <div id="search-history-list" class="history-list"></div>
+                    </div>
+
+                    <div class="card backup-card">
+                        <h2><i data-lucide="database-backup"></i> Backup &amp; Restauração de Dados</h2>
+                        <p class="section-desc">Exporte suas oportunidades salvas, canais seguidos, atalhos e histórico em JSON (sua chave da API nunca é incluída por segurança).</p>
+                        <div class="backup-actions">
+                            <button type="button" id="export-backup-btn" class="btn btn-primary">
+                                <i data-lucide="download"></i>
+                                <span>Exportar Backup (.json)</span>
+                            </button>
+                            <button type="button" id="import-backup-btn" class="btn btn-secondary">
+                                <i data-lucide="upload"></i>
+                                <span>Importar Backup (.json)</span>
+                            </button>
+                            <input type="file" id="import-backup-input" accept=".json" class="hidden">
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal de Transcrição -->
+    <div id="transcript-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-video-title">
+        <div class="modal-dialog card">
+            <div class="modal-header">
+                <div>
+                    <h3 id="modal-video-title">Transcrição do Vídeo</h3>
+                    <div class="modal-meta">
+                        <span id="modal-lang-badge" class="meta-pill">Idioma: --</span>
+                        <span id="modal-words-badge" class="meta-pill">0 palavras</span>
+                        <span id="modal-time-badge" class="meta-pill">0 min leitura</span>
+                    </div>
+                </div>
+                <button type="button" id="close-modal-btn" class="icon-btn" aria-label="Fechar modal">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div id="modal-loading" class="modal-loading hidden">
+                    <div class="spinner"></div>
+                    <p>Extraindo transcrição sem gastar cota da API...</p>
+                </div>
+                <textarea id="modal-transcript-text" class="transcript-textarea" readonly></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="copy-transcript-btn" class="btn btn-primary">
+                    <i data-lucide="copy"></i>
+                    <span>Copiar Transcrição</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Container de Toasts -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
